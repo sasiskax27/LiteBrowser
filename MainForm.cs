@@ -356,16 +356,9 @@ sealed partial class MainForm : Form
         {
             if (runtimeErrorShown) return;
             runtimeErrorShown = true;
-            var result = MessageBox.Show(this,
-                "Для работы LiteBrowser нужен WebView2 Runtime — защищённый движок Chromium от Microsoft. Его нет в системе.\n\n" +
-                "Открыть официальную страницу Microsoft, чтобы установить Runtime?",
-                "Не найден WebView2 Runtime", MessageBoxButtons.YesNo, MessageBoxIcon.Information);
-            if (result == DialogResult.Yes)
-            {
-                try { System.Diagnostics.Process.Start(new System.Diagnostics.ProcessStartInfo("https://developer.microsoft.com/microsoft-edge/webview2/") { UseShellExecute = true }); }
-                catch { }
-            }
-            Close();
+            // Движка нет — предлагаем поставить его прямо отсюда (официальный установщик Microsoft) и перезапускаемся
+            if (WebView2Setup.Offer(this)) BrowserApp.Instance.Restart();
+            else Close();
         }
         catch (Exception ex)
         {

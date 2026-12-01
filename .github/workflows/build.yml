@@ -71,7 +71,8 @@ jobs:
             @{ name = 'adblock';  args = '--adblock-selftest' },
             @{ name = 'devtools'; args = '--devtools-selftest' },
             @{ name = 'record';   args = '--record-selftest' },
-            @{ name = 'downloads'; args = '--dl-selftest' }
+            @{ name = 'downloads'; args = '--dl-selftest' },
+            @{ name = 'wv2setup'; args = '--wv2setup-selftest' }
           )
           $failed = 0
           foreach ($t in $tests) {

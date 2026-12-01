@@ -194,6 +194,11 @@ static class Program
             YtSubsSelfTest.Run(args[1], args[2]);
             return;
         }
+        if (args.Length == 2 && args[0] == "--wv2setup-selftest")
+        {
+            WebView2Setup.SelfTest(args[1]);
+            return;
+        }
         if (args.Length == 2 && args[0] == "--dl-selftest")
         {
             DirectDownloadSelfTest.Run(args[1]);
