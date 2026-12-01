@@ -82,7 +82,7 @@ function render() {
   $('about').innerHTML = '';
   for (const line of [
     'Версия LiteBrowser: ' + info.version,
-    'Движок: Chromium (Microsoft WebView2) ' + info.browserVersion + '. Обновляется автоматически вместе с Windows',
+    'Движок: Chromium (Microsoft WebView2) ' + info.browserVersion + (info.hasBundledRuntime ? '. Если используется системный Runtime — он обновляется вместе с Windows; встроенный обновляется вместе с LiteBrowser.' : '. Обновляется вместе с Windows.'),
     'Данные браузера хранятся только на этом компьютере',
     info.portable ? 'Портативный режим: все данные в папке ' + info.dataDir : 'Портативная версия: положите рядом с LiteBrowser.exe пустую папку «LiteBrowserData» (например, на флешке) — все данные будут храниться в ней',
     ...(info.startupMs > 0 ? ['Запуск до первой страницы: ' + (info.startupMs / 1000).toFixed(1) + ' с. Память по вкладкам — Shift+Esc'] : []),

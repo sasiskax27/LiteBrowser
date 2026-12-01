@@ -1,4 +1,4 @@
-﻿using System.Text;
+using System.Text;
 using System.Drawing.Drawing2D;
 using System.Drawing.Imaging;
 using System.Text.Json;
@@ -46,6 +46,7 @@ sealed partial class MainForm
         settings = Guest ? GuestSettings() : Cfg,
         version = AppEnv.Version,
         browserVersion = AppEnv.GetEnvironment().IsCompletedSuccessfully ? AppEnv.GetEnvironment().Result.BrowserVersionString : "",
+        hasBundledRuntime = AppEnv.HasBundledRuntime,
         incognito = Incognito,
         startupMs = AppEnv.StartupMs,
         portable = AppEnv.Portable,
