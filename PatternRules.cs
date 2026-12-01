@@ -103,7 +103,8 @@ sealed class PatternRule
 sealed class PatternIndex
 {
     static readonly HashSet<string> BadTokens = new() { "http", "https", "www", "com", "net", "org", "ru", "js", "html", "php", "png", "jpg", "gif", "css" };
-    readonly Dictionary<string, List<PatternRule>> byToken = new();
+    sealed record TokenBucket(string Token, List<PatternRule> Rules);
+    readonly Dictionary<ulong, List<TokenBucket>> byToken = new();
     // Правила без опорного слова проверяем только на сайтах из их $domain=
     readonly Dictionary<string, List<PatternRule>> bySite = new(StringComparer.OrdinalIgnoreCase);
     public int Count { get; private set; }
@@ -129,8 +130,11 @@ sealed class PatternIndex
         }
         else
         {
-            if (!byToken.TryGetValue(token, out var list)) byToken[token] = list = new List<PatternRule>();
-            list.Add(r);
+            var hash = HashToken(token.AsSpan());
+            if (!byToken.TryGetValue(hash, out var buckets)) byToken[hash] = buckets = new List<TokenBucket>(1);
+            var bucket = buckets.FirstOrDefault(b => b.Token == token);
+            if (bucket == null) buckets.Add(new TokenBucket(token, new List<PatternRule> { r }));
+            else bucket.Rules.Add(r);
         }
         Count++;
     }
@@ -155,6 +159,15 @@ sealed class PatternIndex
         return best;
     }
 
+    // Hash URL tokens directly from spans. Request filtering runs for every page resource,
+    // so allocating a substring and HashSet for each request made large filter lists costly.
+    static ulong HashToken(ReadOnlySpan<char> token)
+    {
+        ulong hash = 14695981039346656037UL;
+        foreach (char c in token) hash = (hash ^ c) * 1099511628211UL;
+        return hash;
+    }
+
     public PatternRule? Find(string url, string pageHost, bool thirdParty, ResType type)
     {
         if (bySite.Count > 0 && pageHost.Length > 0)
@@ -170,19 +183,20 @@ sealed class PatternIndex
             }
         }
         int i = 0;
-        HashSet<string>? seen = null;
         while (i < url.Length)
         {
             if (!IsTokenChar(url[i])) { i++; continue; }
             int s = i;
             while (i < url.Length && IsTokenChar(url[i])) i++;
             if (i - s < 2) continue;
-            var t = url.Substring(s, i - s);
-            if (!byToken.TryGetValue(t, out var list)) continue;
-            seen ??= new HashSet<string>();
-            if (!seen.Add(t)) continue;
-            foreach (var r in list)
-                if (r.AppliesTo(pageHost, thirdParty, type) && r.MatchUrl(url)) return r;
+            var token = url.AsSpan(s, i - s);
+            if (!byToken.TryGetValue(HashToken(token), out var buckets)) continue;
+            foreach (var bucket in buckets)
+            {
+                if (!token.Equals(bucket.Token.AsSpan(), StringComparison.Ordinal)) continue;
+                foreach (var r in bucket.Rules)
+                    if (r.AppliesTo(pageHost, thirdParty, type) && r.MatchUrl(url)) return r;
+            }
         }
         return null;
     }

@@ -39,6 +39,22 @@ sealed class FilterEngine
 /// </summary>
 static class AdBlock
 {
+    // Common multi-label public suffixes. They must not be treated as registrable
+    // domains (for example, youtube.co.uk and another.co.uk are third parties).
+    static readonly HashSet<string> MultiLabelPublicSuffixes = new(StringComparer.OrdinalIgnoreCase)
+    {
+        "ac.uk", "co.uk", "gov.uk", "ltd.uk", "me.uk", "net.uk", "org.uk", "plc.uk", "sch.uk",
+        "asn.au", "com.au", "edu.au", "gov.au", "id.au", "net.au", "org.au",
+        "ac.nz", "co.nz", "geek.nz", "govt.nz", "maori.nz", "net.nz", "org.nz", "school.nz",
+        "ac.jp", "ad.jp", "co.jp", "ed.jp", "go.jp", "gr.jp", "lg.jp", "ne.jp", "or.jp",
+        "co.kr", "ne.kr", "or.kr", "re.kr", "ac.kr", "go.kr",
+        "com.cn", "edu.cn", "gov.cn", "net.cn", "org.cn", "com.hk", "edu.hk", "gov.hk", "net.hk", "org.hk",
+        "com.sg", "edu.sg", "gov.sg", "net.sg", "org.sg", "com.tw", "edu.tw", "gov.tw", "net.tw", "org.tw",
+        "com.br", "edu.br", "gov.br", "net.br", "org.br", "com.mx", "gob.mx", "edu.mx", "net.mx", "org.mx",
+        "com.ar", "com.tr", "com.ua", "com.pl", "com.ru", "net.ru", "org.ru", "com.za", "co.za", "org.za",
+        "com.my", "com.ph", "com.pk", "com.bd", "com.ng", "com.co", "com.pe", "com.ve", "com.eg",
+    };
+
     public static readonly FilterList[] Lists =
     {
         new("easylist", "EasyList", "https://easylist.to/easylist/easylist.txt", "Основной мировой список рекламы"),
@@ -49,6 +65,7 @@ static class AdBlock
 
     static volatile FilterEngine engine = new();
     static int version;
+    static readonly SemaphoreSlim UpdateGate = new(1, 1);
     public static FilterEngine Engine => engine;
     public static readonly Dictionary<string, ListStatus> Status = Lists.ToDictionary(l => l.Id, _ => new ListStatus());
     public static bool Updating { get; private set; }
@@ -79,12 +96,12 @@ static class AdBlock
 
     public static async Task UpdateAsync(AppSettings s, bool force)
     {
-        if (Updating) return;
+        if (!await UpdateGate.WaitAsync(0)) return;
         Updating = true;
-        Changed?.Invoke();
         bool downloaded = false;
         try
         {
+            Changed?.Invoke();
             var handler = new HttpClientHandler { AutomaticDecompression = DecompressionMethods.All };
             if (s.ProxyMode == "all")
                 handler.Proxy = new WebProxy($"{(s.ProxyType == "http" ? "http" : "socks5")}://{s.ProxyHost}:{s.ProxyPort}");
@@ -115,6 +132,7 @@ static class AdBlock
         finally
         {
             Updating = false;
+            UpdateGate.Release();
             Changed?.Invoke();
         }
     }
@@ -303,11 +321,18 @@ static class AdBlock
         }
     }
 
-    /// <summary>Упрощённый «основной домен»: последние две части (vk.com, mail.ru).</summary>
+    /// <summary>Registrable-domain approximation that handles common multi-label suffixes.</summary>
     public static string BaseDomain(string host)
     {
-        var p = host.Split('.');
-        return p.Length <= 2 ? host : p[^2] + "." + p[^1];
+        if (IPAddress.TryParse(host, out _)) return host;
+        int last = host.LastIndexOf('.');
+        if (last <= 0) return host;
+        int previous = host.LastIndexOf('.', last - 1);
+        if (previous < 0) return host;
+        string suffix = host[(previous + 1)..];
+        if (!MultiLabelPublicSuffixes.Contains(suffix)) return host[(previous + 1)..];
+        int third = host.LastIndexOf('.', previous - 1);
+        return third < 0 ? host : host[(third + 1)..];
     }
 
     public static bool IsException(string host) => Match(engine.Exceptions, host);
@@ -404,6 +429,7 @@ static class AdScripts
     return r;
   };
   setInterval(() => {
+    if (document.hidden) return;
     const p = document.querySelector('.html5-video-player');
     if (p && p.classList.contains('ad-showing')) {
       const v = p.querySelector('video');
@@ -413,7 +439,7 @@ static class AdScripts
     if (skip) skip.click();
     for (const el of document.querySelectorAll('ytd-ad-slot-renderer, ytd-in-feed-ad-layout-renderer, ytd-promoted-sparkles-web-renderer, ytd-banner-promo-renderer, #player-ads, ytd-rich-item-renderer:has(ytd-ad-slot-renderer)'))
       el.style.setProperty('display', 'none', 'important');
-  }, 300);
+  }, 750);
 })();
 """;
 }
