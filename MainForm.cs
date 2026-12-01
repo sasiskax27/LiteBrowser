@@ -356,8 +356,15 @@ sealed partial class MainForm : Form
         {
             if (runtimeErrorShown) return;
             runtimeErrorShown = true;
-            MessageBox.Show(this, "Не найден компонент WebView2 Runtime. Установите его с сайта Microsoft.", "LiteBrowser",
-                MessageBoxButtons.OK, MessageBoxIcon.Error);
+            var result = MessageBox.Show(this,
+                "Для работы LiteBrowser нужен WebView2 Runtime — защищённый движок Chromium от Microsoft. Его нет в системе.\n\n" +
+                "Открыть официальную страницу Microsoft, чтобы установить Runtime?",
+                "Не найден WebView2 Runtime", MessageBoxButtons.YesNo, MessageBoxIcon.Information);
+            if (result == DialogResult.Yes)
+            {
+                try { System.Diagnostics.Process.Start(new System.Diagnostics.ProcessStartInfo("https://developer.microsoft.com/microsoft-edge/webview2/") { UseShellExecute = true }); }
+                catch { }
+            }
             Close();
         }
         catch (Exception ex)

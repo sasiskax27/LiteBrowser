@@ -15,6 +15,10 @@
 - Уведомления от сайтов запрещены, камера/микрофон/геолокация — только с вашего согласия
 - Режим инкогнито (Ctrl+Shift+N)
 
+**Новое в 3.9.2**
+- ZIP-сборка с WebView2 Runtime: работает и на Windows-сборках без установленного WebView2; если системный Runtime есть, используется он.
+- Исправлена обработка правил блокировщика рекламы, ускорена проверка запросов и уменьшена нагрузка на YouTube.
+
 **Новое в 3.8**
 - **Мини-плеер поверх всех окон**: обложка, название, ⏮ ⏯ ⏭ для музыки и видео из вкладки
 - **Сайты в своём окне**: правый клик по вкладке → «Всегда открывать в своём окне» (музыка в одном окне, работа в другом)
@@ -156,14 +160,17 @@
 ## Установка
 
 Нужны Windows 10/11 и [.NET 8 Desktop Runtime](https://dotnet.microsoft.com/download/dotnet/8.0) (для сборки — .NET 8 SDK).
+Для страниц используется Microsoft Edge WebView2 Runtime на Chromium. В готовом ZIP-пакете рядом с браузером лежит Fixed Version Runtime от Microsoft: он запускает LiteBrowser на чистой Windows без отдельной установки. Если в системе уже есть Evergreen Runtime, браузер выберет его, чтобы получать автоматические обновления безопасности. Встроенный Runtime обновляется вместе со сборкой.
 
 ```powershell
 powershell -ExecutionPolicy Bypass -File tools\install.ps1
 ```
 
-Скрипт соберёт exe, положит его в `%LOCALAPPDATA%\Programs\LiteBrowser` и создаст ярлыки. Права администратора не нужны.
+Скрипт соберёт exe, скачает актуальный Fixed Version WebView2 Runtime с серверов Microsoft, положит их в `%LOCALAPPDATA%\Programs\LiteBrowser` и создаст ярлыки. Права администратора не нужны. Распакованный Fixed Version Runtime занимает больше 250 МБ.
 
-Запуск без установки: `dotnet run -c Release`
+В готовых сборках Actions скачайте архив `LiteBrowser-<версия>-with-webview2-<версия-движка>.zip` и распакуйте его целиком. В архиве есть `LiteBrowser-small.exe` (нужен .NET 8 Desktop Runtime), `LiteBrowser-full.exe` (самостоятельный exe) и папка `WebView2Runtime`. Отдельные exe без архива требуют уже установленный WebView2 Runtime. Размер архива заметно больше из-за встроенного движка.
+
+Запуск из исходников: `dotnet run -c Release` (нужен системный WebView2 Runtime).
 
 ## Горячие клавиши
 

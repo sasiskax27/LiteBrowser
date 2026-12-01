@@ -1,4 +1,4 @@
-﻿using System.Text;
+using System.Text;
 using System.Drawing.Drawing2D;
 using System.Drawing.Imaging;
 using System.Text.Json;
@@ -97,7 +97,8 @@ sealed partial class MainForm
             await Updater.InstallAsync(r, prog);
             infoBar.SetText("Готово, перезапускаю…");
             await Task.Delay(500);
-            BrowserApp.Instance.Restart();
+            if (r.BundledRuntime) BrowserApp.Instance.ExitAll();
+            else BrowserApp.Instance.Restart();
         }
         catch (Exception ex) { infoBar.SetText("Не удалось обновить: " + ex.Message); }
     }

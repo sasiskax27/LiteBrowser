@@ -1,4 +1,5 @@
-﻿using System.Net.Sockets;
+using System.Net.Sockets;
+using System.Diagnostics;
 using System.Text;
 using Microsoft.Web.WebView2.Core;
 
@@ -7,7 +8,7 @@ namespace LiteBrowser;
 /// <summary>Общие для всех окон: папка данных, настройки и движок WebView2.</summary>
 static class AppEnv
 {
-    public const string Version = "3.9.1";
+    public const string Version = "3.9.2";
     /// <summary>Сколько миллисекунд прошло от запуска процесса до первой загруженной страницы (0 — ещё не загрузилась).</summary>
     public static long StartupMs;
     /// <summary>
@@ -91,11 +92,26 @@ static class AppEnv
         };
         // После перезапуска старый процесс движка может ещё закрываться — пробуем несколько раз.
         StartupTrace.Mark("создаю движок WebView2");
+        string? runtimeFolder = BundledRuntimeFolder();
+        if (runtimeFolder != null)
+        {
+            try
+            {
+                // Prefer Evergreen when present so its automatic security updates remain active.
+                CoreWebView2Environment.GetAvailableBrowserVersionString();
+                runtimeFolder = null;
+            }
+            catch (WebView2RuntimeNotFoundException)
+            {
+                GrantFixedRuntimeSandboxAccess(runtimeFolder!);
+                StartupTrace.Mark("использую WebView2 Runtime из сборки");
+            }
+        }
         for (int attempt = 0; ; attempt++)
         {
             try
             {
-                var env = await CoreWebView2Environment.CreateAsync(null, DataDir, options);
+                var env = await CoreWebView2Environment.CreateAsync(runtimeFolder, DataDir, options);
                 StartupTrace.Mark("движок создан");
                 RunningSignature = s.EngineSignature();
                 return env;
@@ -105,6 +121,44 @@ static class AppEnv
                 await Task.Delay(500);
             }
         }
+    }
+
+    public static bool HasBundledRuntime => BundledRuntimeFolder() != null;
+
+    static string? BundledRuntimeFolder()
+    {
+        var path = Path.Combine(AppContext.BaseDirectory, "WebView2Runtime");
+        return File.Exists(Path.Combine(path, "msedgewebview2.exe")) ? path : null;
+    }
+
+    /// <summary>Allow AppContainer renderer processes to read the bundled Fixed Version Runtime.</summary>
+    static void GrantFixedRuntimeSandboxAccess(string path)
+    {
+        const string markerName = ".litebrowser-sandbox-acl-v1";
+        string marker = Path.Combine(path, markerName);
+        if (File.Exists(marker)) return;
+        if (path.StartsWith("\\\\", StringComparison.Ordinal))
+            throw new InvalidOperationException("Встроенный WebView2 Runtime нельзя запускать из сетевой папки. Скопируйте LiteBrowser на этот компьютер.");
+
+        string icacls = Path.Combine(Environment.SystemDirectory, "icacls.exe");
+        foreach (string sid in new[] { "S-1-15-2-2", "S-1-15-2-1" })
+        {
+            var start = new ProcessStartInfo(icacls)
+            {
+                UseShellExecute = false,
+                CreateNoWindow = true,
+            };
+            start.ArgumentList.Add(path);
+            start.ArgumentList.Add("/grant");
+            start.ArgumentList.Add($"*{sid}:(OI)(CI)(RX)");
+            start.ArgumentList.Add("/T");
+            start.ArgumentList.Add("/C");
+            using var process = Process.Start(start) ?? throw new InvalidOperationException("Не удалось настроить доступ к встроенному WebView2 Runtime.");
+            process.WaitForExit();
+            if (process.ExitCode != 0)
+                throw new InvalidOperationException("Не удалось настроить безопасный доступ к WebView2 Runtime.");
+        }
+        File.WriteAllText(marker, "1");
     }
 
     static string BrowserArguments(AppSettings s)

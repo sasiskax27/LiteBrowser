@@ -24,7 +24,13 @@ jobs:
       - name: РЎР±РѕСЂРєР°
         run: dotnet build -c Release -nologo
 
-      - name: РџСѓР±Р»РёРєР°С†РёСЏ (small Рё full)
+      - name: Download WebView2 Fixed Version Runtime
+        shell: pwsh
+        run: |
+          $webview2Version = & tools/get-webview2-runtime.ps1 -Destination "$env:RUNNER_TEMP\WebView2Runtime"
+          "WEBVIEW2_VERSION=$webview2Version" | Out-File -Append $env:GITHUB_ENV
+
+      - name: Publish LiteBrowser packages
         shell: pwsh
         run: |
           dotnet publish -c Release -o out/small -nologo
@@ -33,6 +39,13 @@ jobs:
           New-Item -ItemType Directory -Force dist | Out-Null
           Copy-Item out/small/LiteBrowser.exe "dist/LiteBrowser-$v-small.exe"
           Copy-Item out/full/LiteBrowser.exe "dist/LiteBrowser-$v-full.exe"
+          $bundle = "out/bundle"
+          New-Item -ItemType Directory -Force "$bundle/WebView2Runtime" | Out-Null
+          Copy-Item out/small/LiteBrowser.exe "$bundle/LiteBrowser-small.exe"
+          Copy-Item out/full/LiteBrowser.exe "$bundle/LiteBrowser-full.exe"
+          Get-ChildItem -LiteralPath "$env:RUNNER_TEMP\WebView2Runtime" -Force | Copy-Item -Destination "$bundle/WebView2Runtime" -Recurse -Force
+          Set-Content -LiteralPath "$bundle/WebView2RuntimeVersion.txt" -Value $env:WEBVIEW2_VERSION -NoNewline
+          Compress-Archive -Path "$bundle\*" -DestinationPath "dist/LiteBrowser-$v-with-webview2-$env:WEBVIEW2_VERSION.zip" -CompressionLevel Fastest -Force
           "VERSION=$v" | Out-File -Append $env:GITHUB_ENV
 
       - name: WebView2 Runtime (РµСЃР»Рё РЅРµС‚ РЅР° СЃР±РѕСЂС‰РёРєРµ)
@@ -73,7 +86,7 @@ jobs:
       - uses: actions/upload-artifact@v5
         with:
           name: LiteBrowser-${{ env.VERSION }}
-          path: dist/*.exe
+          path: dist/*
 
       # Р”Р»СЏ С‚РµРіР° v* вЂ” С‡РµСЂРЅРѕРІРёРє СЂРµР»РёР·Р° СЃ С„Р°Р№Р»Р°РјРё (РїСѓР±Р»РёРєСѓРµС‚ С‡РµР»РѕРІРµРє, РЅР°Р¶Р°РІ В«PublishВ»)
       - name: Р§РµСЂРЅРѕРІРёРє СЂРµР»РёР·Р°
@@ -82,4 +95,4 @@ jobs:
           GH_TOKEN: ${{ github.token }}
         shell: pwsh
         run: |
-          gh release create $env:GITHUB_REF_NAME dist/*.exe --draft --title "LiteBrowser $env:VERSION" --notes "Р§РµСЂРЅРѕРІРёРє, СЃРѕР±СЂР°РЅРЅС‹Р№ Р°РІС‚РѕРјР°С‚РёС‡РµСЃРєРё. РџСЂРѕРІРµСЂСЊС‚Рµ Рё РѕРїСѓР±Р»РёРєСѓР№С‚Рµ."
+          gh release create $env:GITHUB_REF_NAME dist/*.exe dist/*.zip --draft --title "LiteBrowser $env:VERSION" --notes "Р§РµСЂРЅРѕРІРёРє, СЃРѕР±СЂР°РЅРЅС‹Р№ Р°РІС‚РѕРјР°С‚РёС‡РµСЃРєРё. РџСЂРѕРІРµСЂСЊС‚Рµ Рё РѕРїСѓР±Р»РёРєСѓР№С‚Рµ."
