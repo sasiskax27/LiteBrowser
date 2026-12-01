@@ -24,6 +24,10 @@ jobs:
       - name: РЎР±РѕСЂРєР°
         run: dotnet build -c Release -nologo
 
+      - name: PowerShell scripts parse in Windows PowerShell 5.1
+        shell: powershell
+        run: powershell -NoProfile -ExecutionPolicy Bypass -File tools/check-ps51.ps1
+
       - name: Download WebView2 Fixed Version Runtime
         shell: pwsh
         run: |
@@ -45,7 +49,7 @@ jobs:
           Copy-Item out/full/LiteBrowser.exe "$bundle/LiteBrowser-full.exe"
           Get-ChildItem -LiteralPath "$env:RUNNER_TEMP\WebView2Runtime" -Force | Copy-Item -Destination "$bundle/WebView2Runtime" -Recurse -Force
           Set-Content -LiteralPath "$bundle/WebView2RuntimeVersion.txt" -Value $env:WEBVIEW2_VERSION -NoNewline
-          Compress-Archive -Path "$bundle\*" -DestinationPath "dist/LiteBrowser-$v-with-webview2-$env:WEBVIEW2_VERSION.zip" -CompressionLevel Fastest -Force
+          Compress-Archive -Path "$bundle\*" -DestinationPath "dist/LiteBrowser-$v-webview2-bundle-$env:WEBVIEW2_VERSION.zip" -CompressionLevel Fastest -Force
           "VERSION=$v" | Out-File -Append $env:GITHUB_ENV
 
       - name: WebView2 Runtime (РµСЃР»Рё РЅРµС‚ РЅР° СЃР±РѕСЂС‰РёРєРµ)
@@ -95,4 +99,8 @@ jobs:
           GH_TOKEN: ${{ github.token }}
         shell: pwsh
         run: |
+          # Release already created by hand for this tag: do not add a duplicate draft
+          $filter = '[.[] | select(.tag_name == "' + $env:GITHUB_REF_NAME + '")] | length'
+          $existing = gh api "repos/$env:GITHUB_REPOSITORY/releases" --jq $filter
+          if ([int]$existing -gt 0) { Write-Host "Release $env:GITHUB_REF_NAME already exists"; exit 0 }
           gh release create $env:GITHUB_REF_NAME dist/*.exe dist/*.zip --draft --title "LiteBrowser $env:VERSION" --notes "Р§РµСЂРЅРѕРІРёРє, СЃРѕР±СЂР°РЅРЅС‹Р№ Р°РІС‚РѕРјР°С‚РёС‡РµСЃРєРё. РџСЂРѕРІРµСЂСЊС‚Рµ Рё РѕРїСѓР±Р»РёРєСѓР№С‚Рµ."

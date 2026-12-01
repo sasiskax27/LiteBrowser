@@ -168,7 +168,7 @@ powershell -ExecutionPolicy Bypass -File tools\install.ps1
 
 Скрипт соберёт exe, скачает актуальный Fixed Version WebView2 Runtime с серверов Microsoft, положит их в `%LOCALAPPDATA%\Programs\LiteBrowser` и создаст ярлыки. Права администратора не нужны. Распакованный Fixed Version Runtime занимает больше 250 МБ.
 
-В готовых сборках Actions скачайте архив `LiteBrowser-<версия>-with-webview2-<версия-движка>.zip` и распакуйте его целиком. В архиве есть `LiteBrowser-small.exe` (нужен .NET 8 Desktop Runtime), `LiteBrowser-full.exe` (самостоятельный exe) и папка `WebView2Runtime`. Отдельные exe без архива требуют уже установленный WebView2 Runtime. Размер архива заметно больше из-за встроенного движка.
+В готовых сборках Actions скачайте архив `LiteBrowser-<версия>-webview2-bundle-<версия-движка>.zip` и распакуйте его целиком. В архиве есть `LiteBrowser-small.exe` (нужен .NET 8 Desktop Runtime), `LiteBrowser-full.exe` (самостоятельный exe) и папка `WebView2Runtime`. Отдельные exe без архива требуют уже установленный WebView2 Runtime. Размер архива заметно больше из-за встроенного движка.
 
 Запуск из исходников: `dotnet run -c Release` (нужен системный WebView2 Runtime).
 

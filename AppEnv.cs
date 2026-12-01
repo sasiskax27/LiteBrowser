@@ -1,4 +1,4 @@
-using System.Net.Sockets;
+﻿using System.Net.Sockets;
 using System.Diagnostics;
 using System.Text;
 using Microsoft.Web.WebView2.Core;
@@ -8,7 +8,7 @@ namespace LiteBrowser;
 /// <summary>Общие для всех окон: папка данных, настройки и движок WebView2.</summary>
 static class AppEnv
 {
-    public const string Version = "3.9.2";
+    public const string Version = "3.9.3";
     /// <summary>Сколько миллисекунд прошло от запуска процесса до первой загруженной страницы (0 — ещё не загрузилась).</summary>
     public static long StartupMs;
     /// <summary>
@@ -125,6 +125,18 @@ static class AppEnv
 
     public static bool HasBundledRuntime => BundledRuntimeFolder() != null;
 
+    /// <summary>Работает на встроенном движке: он есть в папке браузера, а системного WebView2 нет.</summary>
+    public static bool UsesBundledRuntime
+    {
+        get
+        {
+            if (!HasBundledRuntime) return false;
+            try { CoreWebView2Environment.GetAvailableBrowserVersionString(); return false; }
+            catch (WebView2RuntimeNotFoundException) { return true; }
+            catch { return true; }
+        }
+    }
+
     static string? BundledRuntimeFolder()
     {
         var path = Path.Combine(AppContext.BaseDirectory, "WebView2Runtime");
@@ -156,9 +168,10 @@ static class AppEnv
             using var process = Process.Start(start) ?? throw new InvalidOperationException("Не удалось настроить доступ к встроенному WebView2 Runtime.");
             process.WaitForExit();
             if (process.ExitCode != 0)
-                throw new InvalidOperationException("Не удалось настроить безопасный доступ к WebView2 Runtime.");
+                throw new InvalidOperationException("Не удалось настроить доступ к встроенному WebView2 Runtime: нет прав на запись в папку " + path +
+                    ". Распакуйте LiteBrowser в свою папку (например, в «Документы» или на рабочий стол), а не в Program Files.");
         }
-        File.WriteAllText(marker, "1");
+        try { File.WriteAllText(marker, "1"); } catch { } // не записали метку — права настроятся ещё раз при следующем запуске
     }
 
     static string BrowserArguments(AppSettings s)

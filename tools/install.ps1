@@ -1,4 +1,4 @@
-# Собирает LiteBrowser и устанавливает его с WebView2 Runtime в %LOCALAPPDATA%\Programs\LiteBrowser.
+﻿# Собирает LiteBrowser и устанавливает его с WebView2 Runtime в %LOCALAPPDATA%\Programs\LiteBrowser.
 # Права администратора не нужны.
 $ErrorActionPreference = 'Stop'
 $root = Split-Path $PSScriptRoot -Parent

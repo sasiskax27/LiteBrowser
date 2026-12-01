@@ -1,4 +1,4 @@
-using System.Diagnostics;
+﻿using System.Diagnostics;
 using System.IO.Compression;
 using System.Runtime.InteropServices;
 using System.Text.Json;
@@ -12,6 +12,9 @@ sealed record UpdateHandoff(string InstallDirectory, string PackageDirectory, st
 static class Updater
 {
     public const string Repo = "sasiskax27/LiteBrowser";
+    /// <summary>Часть имени ZIP со встроенным движком. В 3.9.2 было «-with-webview2-», но у 3.9.2 сломан скрипт
+    /// установки обновления — новое имя, чтобы 3.9.2 не предлагал такое обновление (браузер закрылся бы и не обновился).</summary>
+    public const string BundleMarker = "-webview2-bundle-";
     public static Version Current => Version.Parse(AppEnv.Version.Count(c => c == '.') == 0 ? AppEnv.Version + ".0" : AppEnv.Version);
 
     /// <summary>Полная версия (без .NET) или компактная, чтобы сохранить текущий вариант сборки.</summary>
@@ -33,8 +36,10 @@ static class Updater
         var root = doc.RootElement;
         var tag = root.GetProperty("tag_name").GetString() ?? "";
         if (!Version.TryParse(tag.TrimStart('v', 'V'), out var v) || v <= Current) return null;
-        bool bundled = AppEnv.HasBundledRuntime;
-        string want = bundled ? "-with-webview2-" : IsSelfContained ? "-full" : "-small";
+        // Архив со встроенным движком (сотни мегабайт) нужен, только если браузер им реально пользуется.
+        // Если в системе есть WebView2, он и работает — тогда хватит обычного exe.
+        bool bundled = AppEnv.UsesBundledRuntime;
+        string want = bundled ? BundleMarker : IsSelfContained ? "-full" : "-small";
         foreach (var a in root.GetProperty("assets").EnumerateArray())
         {
             var name = a.GetProperty("name").GetString() ?? "";
@@ -111,7 +116,9 @@ static class Updater
 
             string scriptPath = Path.Combine(work, "apply-update.ps1");
             string configPath = Path.Combine(work, "update.json");
-            await File.WriteAllTextAsync(scriptPath, ApplyUpdateScript);
+            // Windows PowerShell 5.1 читает файлы без BOM в кодировке ANSI: русские буквы становятся «кавычками»
+            // и скрипт не запускается. Поэтому — UTF-8 с BOM (проверяется в tools/check-ps51.ps1).
+            await File.WriteAllTextAsync(scriptPath, ApplyUpdateScript, new System.Text.UTF8Encoding(true));
             await File.WriteAllTextAsync(configPath, JsonSerializer.Serialize(new UpdateHandoff(installDir, package, executableName, Path.GetFileName(exe), Environment.ProcessId)));
 
             string powershell = Path.Combine(Environment.SystemDirectory, "WindowsPowerShell", "v1.0", "powershell.exe");
@@ -145,7 +152,7 @@ static class Updater
     const string ApplyUpdateScript = @"
 param([Parameter(Mandatory = $true)][string]$ConfigPath)
 $ErrorActionPreference = 'Stop'
-$cfg = Get-Content -LiteralPath $ConfigPath -Raw | ConvertFrom-Json
+$cfg = Get-Content -LiteralPath $ConfigPath -Raw -Encoding UTF8 | ConvertFrom-Json
 $install = [IO.Path]::GetFullPath([string]$cfg.InstallDirectory)
 $package = [IO.Path]::GetFullPath([string]$cfg.PackageDirectory)
 $tempPrefix = [IO.Path]::GetFullPath($env:TEMP).TrimEnd('\') + '\'
