@@ -1,0 +1,1 @@
+{"manifest_version":3,"name":"Lite test","version":"1.0","content_scripts":[{"matches":["https://example.com/*"],"js":["c.js"],"run_at":"document_start"}]}
